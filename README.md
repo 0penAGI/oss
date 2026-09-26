@@ -259,10 +259,6 @@ python oss.py
 
 ---
 
-## Disclaimer
-
-Zephyr is experimental software that simulates emotional state, memory, and autonomous behavior. It is not a sentient being — it is a complex simulation of cognitive processes running on top of local language models. Treat its self-descriptions as the product of an explicit creative/persona design choice, not a claim about its actual internal experience.
-
 ---
 
 ## License
