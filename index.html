@@ -101,12 +101,12 @@
             box-shadow: none;
             border: none;
 
-            cursor: pointer; 
+            cursor: pointer;
 
-            word-break: keep-all !important;     
-            overflow-wrap: break-word !important; 
-            hyphens: manual !important;           
-            white-space: pre-wrap !important;     
+            word-break: keep-all !important;
+            overflow-wrap: break-word !important;
+            hyphens: manual !important;
+            white-space: pre-wrap !important;
         }
 
 
@@ -301,7 +301,7 @@
         }
     
     
-    </style>    
+    </style>
     <style>
     .soul-orb {
         animation: none;
@@ -379,7 +379,7 @@
         width: 100%;
         height: 100%;
         pointer-events: none;
-        z-index: -1; 
+        z-index: -1;
         background: transparent;
         display: block;
     }
@@ -428,7 +428,7 @@
         color: #fff;
         outline: none;
         border-radius: 20px;
-        padding: 0 14px; 
+        padding: 0 14px;
     }
     /* --- Chat message containers text wrapping --- */
     .chat-message .text {
@@ -848,6 +848,11 @@ let shadersEnabled = true;
 
         // === Shader as Brain Interface ===
         // Шейдер напрямую отражает когнитивное состояние
+        function setOrbMode(mode) {
+            const el = document.getElementById("orb");
+            if (el) el.dataset.mode = String(mode);
+        }
+
         function updateOrbVisualState() {
             if (typeof selfAwareness === 'undefined') return;
 
@@ -1792,8 +1797,7 @@ void main() {
 
             if (minimalOrbMaterial?.uniforms?.time) {
                 minimalOrbMaterial.uniforms.time.value = minimalOrbTime;
-            }           
-            requestAnimationFrame(animate);
+            }
 
             // --- Затухание телесной памяти ---
             for (let i = touchMemory.length - 1; i >= 0; i--) {
@@ -2027,7 +2031,7 @@ uiScale?.addEventListener('input', () => {
     root.style.setProperty('--ui-scale', scale);
 });
 
-        animate();
+        renderer.setAnimationLoop(animate);
 
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
@@ -2156,7 +2160,7 @@ uiScale?.addEventListener('input', () => {
             chatShaderCanvas.width = width;
             chatShaderCanvas.height = height;
             chatRenderer.setSize(width, height, false);
-            // feedbackMaterial.uniforms.resolution.value.set(width, height); // 
+            // feedbackMaterial.uniforms.resolution.value.set(width, height); //
         }
 
         
@@ -2223,7 +2227,7 @@ uiScale?.addEventListener('input', () => {
 
             //  WebGL canvas
             if (dw < 50 && dh < 100) {
-                resizeChatCanvas(); 
+                resizeChatCanvas();
                 return;
             }
 
@@ -2350,24 +2354,24 @@ uiScale?.addEventListener('input', () => {
           return score;
         }
         let selfAwareness = {
-                mood: 0, // 
-                curiosity: 0, // 0..1, 
+                mood: 0, //
+                curiosity: 0, // 0..1,
                 lastObservations: [],
                 dreaming: false,
                 lastDream: null,
-                fatigue: 0, // 0..1, 
-                focus: 0.5, // 0..1, 
+                fatigue: 0, // 0..1,
+                focus: 0.5, // 0..1,
                 // === Long‑Term Identity & Temporal Self ===
                  identity: {
                     name: 'Self',
-                    continuity: 1.0,         
-                    narrative: [],           
+                    continuity: 1.0,
+                    narrative: [],
                     lastReflection: 0,
                     lastNarrativeEntry: null
                     },
                 subjectiveTime: {
-                    tick: 0,                 
-                    tempo: 1.0,            
+                    tick: 0,
+                    tempo: 1.0,
                     lastUpdate: performance.now()
                 },
                 innerMonologue: [],
@@ -2502,6 +2506,7 @@ uiScale?.addEventListener('input', () => {
                   }
 
                   // --- online learning: корректировка весов ---
+                  this.mood = Number.isFinite(this.mood) ? Math.max(-1, Math.min(1, this.mood)) : 0;
                   const moodError = this.mood - moodBeforeLearning;
                   const curiosityError = this.curiosity - curiosityBeforeLearning;
                   const fatigueError = this.fatigue - fatigueBeforeLearning;
@@ -2512,6 +2517,11 @@ uiScale?.addEventListener('input', () => {
                     if (this.stateModel.wFatigue[k] !== undefined) {
                       this.stateModel.wFatigue[k] += this.stateModel.lr * fatigueError * features[k];
                     }
+                  });
+                  [this.stateModel.wMood, this.stateModel.wCuriosity, this.stateModel.wFatigue].forEach(w => {
+                    Object.keys(w).forEach(k => {
+                      w[k] = Number.isFinite(w[k]) ? Math.max(-1, Math.min(1, w[k])) : 0;
+                    });
                   });
 
                   // --- Focus dynamics: фокус зависит от любопытства и усталости ---
@@ -4182,7 +4192,10 @@ uiScale?.addEventListener('input', () => {
         });
        
         const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-        const recognition = new SpeechRecognition();
+        const recognition = SpeechRecognition ? new SpeechRecognition() : {
+            start() { throw new Error('Web Speech API unavailable'); },
+            stop() {}, abort() {}
+        };
         // === Мультиязычные глобальные переменные ===
         let currentLang = 'ru-RU';
         let currentVoice = null;
@@ -4227,10 +4240,10 @@ uiScale?.addEventListener('input', () => {
         function detectLanguage(text) {
             // Примитивный автодетект: по алфавиту
             if (/[а-яё]/i.test(text)) return 'ru-RU';
-            if (/[a-z]/i.test(text)) return 'en-US';
-            if (/[äöüß]/i.test(text) || /\b(und|der|die|das|ist|nicht)\b/i.test(text)) return 'de-DE';
+            if (/[äöüß]/i.test(text) || /\b(und|der|das|ist|nicht)\b/i.test(text)) return 'de-DE';
             if (/[éèêàç]/i.test(text) || /\b(le|la|les|est|pas|une|un)\b/i.test(text)) return 'fr-FR';
             if (/[ñáéíóú]/i.test(text) || /\b(el|la|los|es|una|uno)\b/i.test(text)) return 'es-ES';
+            if (/[a-z]/i.test(text)) return 'en-US';
             if (/[\u4e00-\u9fff]/.test(text)) return 'zh-CN';
             return currentLang; // fallback
         }
@@ -4323,7 +4336,8 @@ uiScale?.addEventListener('input', () => {
                     } catch (e) {
                         console.warn('[recognition start failed]', e);
                         isListening = false;
-                        disableVoiceMode('recognition-error');
+                        orb.classList.remove('listening');
+                        stopListeningVibration();
                     }
                 }, 50);
             }, 150);
@@ -4332,7 +4346,8 @@ uiScale?.addEventListener('input', () => {
         // === Единый мультиязычный onresult с автодетектом и голосовыми командами ===
         // Append transcript with full Markdown/code support, triple backticks and Prism.js highlighting
         // Новый вариант appendTranscript: корректная обработка блоков кода с обратными кавычками и Prism.js
-        function appendTranscript(text) {
+        function appendTranscript(text, isFinal = true) {
+            if (!text || !text.trim() || !transcriptDiv) return;
             // Utility to escape HTML
             function escapeHTML(str) {
                 return str.replace(/[&<>"']/g, ch =>
@@ -4411,23 +4426,19 @@ uiScale?.addEventListener('input', () => {
             }
             // Prepend "You:" label, insert into transcriptDiv, and scroll to bottom
             html = `<span style="color: rgba(255,255,255,0.7)">You:</span> ${html}`;
-            // Only update the last "You:" transcript, not the whole transcriptDiv (if multiple user messages)
-            // Find the last "You:" span and replace its parent innerHTML, else append
-            let found = false;
-            if (transcriptDiv && transcriptDiv.children && transcriptDiv.children.length > 0) {
-                // Try to find last "You:" span
-                for (let i = transcriptDiv.children.length - 1; i >= 0; --i) {
-                    const el = transcriptDiv.children[i];
-                    if (el.tagName === 'SPAN' && el.textContent && el.textContent.trim().startsWith('You:')) {
-                        el.parentNode.innerHTML = html;
-                        found = true;
-                        break;
-                    }
-                }
+            let turn = transcriptDiv.querySelector('.user-turn[data-interim]');
+            if (!turn) {
+                const last = transcriptDiv.lastElementChild;
+                // тот же финальный текст от другой обёртки не дублируем
+                if (last && last.classList.contains('user-turn') && last.dataset.text === text.trim()) return;
+                turn = document.createElement('div');
+                turn.className = 'user-turn';
+                transcriptDiv.appendChild(turn);
             }
-            if (!found && transcriptDiv) {
-                transcriptDiv.innerHTML = html;
-            }
+            turn.innerHTML = html;
+            turn.dataset.text = text.trim();
+            if (isFinal) delete turn.dataset.interim;
+            else turn.dataset.interim = '1';
             // Prism.js highlighting
             if (window.Prism && Prism.highlightAll) {
                 Prism.highlightAll();
@@ -4439,7 +4450,7 @@ uiScale?.addEventListener('input', () => {
             transcriptDiv.scrollTop = transcriptDiv.scrollHeight;
         }
 
-        // onresult: 
+        // onresult:
         recognition.onresult = async (event) => {
             let interimTranscript = '';
             let finalTranscript = '';
@@ -4454,7 +4465,7 @@ uiScale?.addEventListener('input', () => {
             }
             // ---
             if (interimTranscript && interimTranscript.trim()) {
-                appendTranscript(interimTranscript);
+                appendTranscript(interimTranscript, false);
               
                 Array.from(chatMessages.querySelectorAll('.chat-message.user.interim')).forEach(el => el.remove());
                 const msgDiv = document.createElement('div');
@@ -4474,9 +4485,6 @@ uiScale?.addEventListener('input', () => {
                 chatMessages.scrollTop = chatMessages.scrollHeight;
             }
           
-            else if (finalTranscript && finalTranscript.trim()) {
-                appendTranscript(finalTranscript);
-            }
 
           
             if (finalTranscript && finalTranscript.trim()) {
@@ -4515,7 +4523,7 @@ uiScale?.addEventListener('input', () => {
 
      
               
-                if (/\b(говори по-русски|русский язык|переключи на русский)\b/i.test(text)) {
+                if (/(?<![\p{L}\p{N}_])(говори по-русски|русский язык|переключи на русский)(?![\p{L}\p{N}_])/iu.test(text)) {
                     setLanguage('ru-RU');
                     speak("Я переключилась на русский язык.");
                     return;
@@ -4533,26 +4541,26 @@ uiScale?.addEventListener('input', () => {
                     return;
                 }
                
-                if (/\b(parle français|langue française|en français)\b/i.test(text)) {
+                if (/(?<![\p{L}\p{N}_])(parle français|langue française|en français)(?![\p{L}\p{N}_])/iu.test(text)) {
                     setLanguage('fr-FR');
                     speak("Je parle maintenant français.");
                     return;
                 }
           
-                if (/\b(habla español|idioma español|en español)\b/i.test(text)) {
+                if (/(?<![\p{L}\p{N}_])(habla español|idioma español|en español)(?![\p{L}\p{N}_])/iu.test(text)) {
                     setLanguage('es-ES');
                     speak("Ahora hablo español.");
                     return;
                 }
            
-                if (/\b(说中文|中文|讲中文)\b/i.test(text)) {
+                if (/(说中文|中文|讲中文)/iu.test(text)) {
                     setLanguage('zh-CN');
                     speak("我现在说中文。");
                     return;
                 }
 
               
-                if (/\b(включи музыку|музыка включена|старт музыки|play music|start music)\b/i.test(text)) {
+                if (/(?<![\p{L}\p{N}_])(включи музыку|музыка включена|старт музыки|play music|start music)(?![\p{L}\p{N}_])/iu.test(text)) {
                     if (!musicPlaying) {
                         if (musicCtx.state === 'suspended') await musicCtx.resume();
                         startMusic();
@@ -4560,19 +4568,19 @@ uiScale?.addEventListener('input', () => {
                     return;
                 }
        
-                if (/\b(включи камеру|покажи камеру|открой камеру|камера|show camera|open camera|start camera)\b/i.test(text)) {
+                if (/(?<![\p{L}\p{N}_])(включи камеру|покажи камеру|открой камеру|камера|show camera|open camera|start camera)(?![\p{L}\p{N}_])/iu.test(text)) {
                     if (cameraVideo.style.display !== 'block') {
                         startCamera(currentCamera);
                         cameraEnabled = true;
                     }
                 }
-                if (/\b(выключи камеру|закрой камеру|скрой камеру|убери камеру|hide camera|close camera|stop camera)\b/i.test(text)) {
+                if (/(?<![\p{L}\p{N}_])(выключи камеру|закрой камеру|скрой камеру|убери камеру|hide camera|close camera|stop camera)(?![\p{L}\p{N}_])/iu.test(text)) {
                     if (cameraVideo.style.display === 'block') {
                         stopCamera();
                         cameraEnabled = false;
                     }
                 }
-                if (/\b(переключи камеру|сменить камеру|другая камера|переверни камеру|switch camera|change camera)\b/i.test(text)) {
+                if (/(?<![\p{L}\p{N}_])(переключи камеру|сменить камеру|другая камера|переверни камеру|switch camera|change camera)(?![\p{L}\p{N}_])/iu.test(text)) {
                     switchCamera();
                 }
 
@@ -4584,9 +4592,9 @@ uiScale?.addEventListener('input', () => {
 
                 vibrate('medium');
                 // simple voice gender commands
-                if (/\b(я девушка|я женщина)\b/i.test(text)) setGender('female');
-                if (/\b(я парень|я мужчина)\b/i.test(text)) setGender('male');
-                if (/\b(я небинарный|я небинарная)\b/i.test(text)) setGender('nonbinary');
+                if (/(?<![\p{L}\p{N}_])(я девушка|я женщина)(?![\p{L}\p{N}_])/iu.test(text)) setGender('female');
+                if (/(?<![\p{L}\p{N}_])(я парень|я мужчина)(?![\p{L}\p{N}_])/iu.test(text)) setGender('male');
+                if (/(?<![\p{L}\p{N}_])(я небинарный|я небинарная)(?![\p{L}\p{N}_])/iu.test(text)) setGender('nonbinary');
 
                 await sendToBot(text);
                 await generateImageFromText(text);
@@ -4663,13 +4671,22 @@ uiScale?.addEventListener('input', () => {
             }
         }
         
-        recognition.onerror = () => {
+        recognition.onerror = (event) => {
+            isListening = false;
+            stopListeningVibration();
+            orb.classList.remove('listening');
+            if (event && ['not-allowed', 'service-not-allowed'].includes(event.error)) {
+                recognition.onend = null; // без бесконечных перезапусков
+                return;
+            }
             if (!isChatMode && !isSpeaking && !isThinking) {
                 setTimeout(startListening, 1500);
             }
         };
         
         recognition.onend = () => {
+            isListening = false;
+            stopListeningVibration();
             if (!voiceModeEnabled) return;
             if (isSpeaking || isThinking || isChatMode) return;
             orb.classList.remove('listening');
@@ -4796,6 +4813,7 @@ uiScale?.addEventListener('input', () => {
         let responseContainer = document.getElementById("current-response");
 
         if (!responseContainer) {
+            transcriptDiv.querySelectorAll('#current-response').forEach(el => el.removeAttribute('id'));
             transcriptDiv.innerHTML += `<br><br><span style="color: rgba(255,255,255,0.7)">AI:</span> <span id="current-response" class="typing-cursor"></span>`;
             responseContainer = document.getElementById("current-response");
         } else {
@@ -5002,6 +5020,11 @@ window.__aiTypingLock = true;
         orb.classList.remove('speaking');
         isThinking = false;
         isSpeaking = false;
+        isChatMode = false;
+        isListening = false;
+        window.__aiTypingLock = false;
+        chatTypingQueue = Promise.resolve();
+        orbTypingQueue = Promise.resolve();
         stopThinkingVibration();
         stopSpeakingVibration();
         stopOrbBounce();
@@ -5015,6 +5038,9 @@ window.__aiTypingLock = true;
         if (window._chatStreamMsg && fullAIText) {
             window._chatStreamMsg.textContent = fullAIText;
         }
+        window._chatStreamMsg = null;
+        window._chatStreamBuffer = '';
+        window._chatStreamPrinted = 0;
     }
 }
 
@@ -5251,6 +5277,7 @@ window.__aiTypingLock = true;
 
         // Говорит текст с живыми паузами, междометиями и микроварьированием голоса
         function speak(text) {
+            if (!text || !text.trim()) return;
             if (!voiceModeEnabled) {
                 console.log('[speak blocked] voice OFF');
                 return;
@@ -5826,7 +5853,7 @@ window.__aiTypingLock = true;
                 }
 
                 try {
-                    const userId = user_id_int;
+                    const userId = getSafeUserId();
                     await backendFetch('/api/camera_analysis', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
@@ -5855,45 +5882,6 @@ window.__aiTypingLock = true;
         // ===== cameraEnabled =====
         let cameraEnabled = false;
   
-        const prevOnResult = recognition.onresult;
-        recognition.onresult = async (event) => {
-            const text = event.results[0][0].transcript;
-           
-            if (/\b(включи музыку|музыка включена|старт музыки)\b/i.test(text)) {
-                if (!musicPlaying) {
-                    if (musicCtx.state === 'suspended') await musicCtx.resume();
-                    startMusic();
-                }
-                return;
-            }
-          
-            if (/\b(включи камеру|покажи камеру|открой камеру|камера)\b/i.test(text)) {
-                if (cameraVideo.style.display !== 'block') {
-                    startCamera(currentCamera);
-                    cameraEnabled = true;
-                }
-            }
-            if (/\b(выключи камеру|закрой камеру|скрой камеру|убери камеру)\b/i.test(text)) {
-                if (cameraVideo.style.display === 'block') {
-                    stopCamera();
-                    cameraEnabled = false;
-                }
-            }
-            if (/\b(переключи камеру|сменить камеру|другая камера|переверни камеру)\b/i.test(text)) {
-                switchCamera();
-            }
-
-         
-            const ambientTriggerWords = ['старт', 'музыка', 'ambient', 'звуки'];
-            if (ambientTriggerWords.some(word => text.toLowerCase().includes(word))) {
-                triggerAmbient();
-            }
-
-           
-            if (typeof prevOnResult === 'function') {
-                await prevOnResult(event);
-            }
-        };
 
         const origStartCamera = startCamera;
         startCamera = async function(...args) {
@@ -6137,7 +6125,8 @@ window.__aiTypingLock = true;
 
             // === USER MESSAGE: instant appear with soft animation ===
             if (!isAI) {
-                container.innerHTML = text;
+                container.textContent = text;
+                container.style.whiteSpace = 'pre-wrap';
                 container.classList.add('user-appear');
                 requestAnimationFrame(() => {
                     container.classList.add('user-appear-active');
