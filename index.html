@@ -690,6 +690,8 @@
         }
 
         const isApple = /Mac|iPhone|iPad|iPod/i.test(navigator.userAgent);
+        const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent) || window.innerWidth < 768;
+        const devicePixelRatio = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : Infinity);
 
 let renderer;
 let isActiveTab = true;
@@ -702,14 +704,14 @@ let shadersEnabled = true;
                 antialias: true
             });
             // Safari WebGPU: лёгкий downscale для стабильности памяти
-            renderer.setPixelRatio(window.devicePixelRatio * 0.63);
+            renderer.setPixelRatio(devicePixelRatio * 0.63);
         } else {
             renderer = new THREE.WebGLRenderer({
                 canvas,
                 alpha: true,
                 antialias: true
             });
-            renderer.setPixelRatio(window.devicePixelRatio);
+            renderer.setPixelRatio(devicePixelRatio);
         }
 
         renderer.autoClear = true;
@@ -726,6 +728,7 @@ let shadersEnabled = true;
 
         document.addEventListener('visibilitychange', () => {
             isActiveTab = !document.hidden;
+            updateChatShaderLoop?.();
 
             if (!isActiveTab) {
                 orbEnergy = 0;
@@ -1942,8 +1945,12 @@ toggleShaders?.addEventListener('change', () => {
 
     } else {
 
-        // ВЫКЛ — жёстко
+        // ВЫКЛ — жёстко, рисуем минимальный орб не чаще 15 FPS
+        let minimalLastFrame = 0;
         renderer.setAnimationLoop(() => {
+            const now = performance.now();
+            if (now - minimalLastFrame < 1000 / 15) return;
+            minimalLastFrame = now;
             renderer.render(scene, camera);
         });
 
@@ -1968,6 +1975,7 @@ toggleShaders?.addEventListener('change', () => {
         renderer.setRenderTarget(null);
         renderer.clear(true, true, true);
     }
+    updateChatShaderLoop();
 });
 
 // --- Voice ---
@@ -2062,7 +2070,7 @@ uiScale?.addEventListener('input', () => {
             antialias: true,
             premultipliedAlpha: false
         });
-        chatRenderer.setPixelRatio(window.devicePixelRatio);
+        chatRenderer.setPixelRatio(devicePixelRatio);
 
         // --- XDust for chat ---
         const chatParticleCount = window.innerWidth < 768 ? 2000 : 5000;
@@ -2153,57 +2161,46 @@ uiScale?.addEventListener('input', () => {
         chatScene.add(chatMesh);
 
        
+        let chatCanvasW = 0;
+        let chatCanvasH = 0;
         function resizeChatCanvas() {
             const chatPanel = document.getElementById('chatPanel');
+            if (!chatPanel) return;
             const width = chatPanel.clientWidth;
             const height = chatPanel.clientHeight;
-            chatShaderCanvas.width = width;
-            chatShaderCanvas.height = height;
+            if (!width || !height || (width === chatCanvasW && height === chatCanvasH)) return;
+            chatCanvasW = width;
+            chatCanvasH = height;
             chatRenderer.setSize(width, height, false);
-            // feedbackMaterial.uniforms.resolution.value.set(width, height); //
         }
 
-        
-        // --- animation XDust chat
-        function animateChatShader() {
-            if (!isActiveTab) {
-                requestAnimationFrame(animateChatShader);
-                return;
+        function perlin2d(x, y) {
+            function hash(x, y) {
+                return Math.sin(x * 127.1 + y * 311.7) * 43758.5453 % 1;
             }
-            requestAnimationFrame(animateChatShader);
+            let xf = Math.floor(x), yf = Math.floor(y);
+            let xt = x - xf, yt = y - yf;
+            let v00 = hash(xf, yf);
+            let v10 = hash(xf+1, yf);
+            let v01 = hash(xf, yf+1);
+            let v11 = hash(xf+1, yf+1);
+            let i1 = v00 * (1-xt) + v10 * xt;
+            let i2 = v01 * (1-xt) + v11 * xt;
+            return i1 * (1-yt) + i2 * yt;
+        }
+
+        function isChatShaderActive() {
+            const wrapper = document.getElementById('mainWrapper');
+            return isActiveTab && shadersEnabled && wrapper?.classList.contains('chat-open');
+        }
+
+        function renderChatShader() {
+            if (!isChatShaderActive()) return;
             resizeChatCanvas();
             const t = performance.now() * 0.001;
-            chatMaterial.uniforms.time.value = t;
-            chatRenderer.render(chatScene, feedbackCamera);
-        }
-
-       
-        function autoReactiveChat() {
-            if (!isActiveTab) {
-                requestAnimationFrame(autoReactiveChat);
-                return;
-            }
-            const t = performance.now() * 0.001;
-
             const intensity = 0.5 + orbEnergy * 0.5;
-
-            function perlin2d(x, y) {
-                function hash(x, y) {
-                    return Math.sin(x * 127.1 + y * 311.7) * 43758.5453 % 1;
-                }
-                let xf = Math.floor(x), yf = Math.floor(y);
-                let xt = x - xf, yt = y - yf;
-                let v00 = hash(xf, yf);
-                let v10 = hash(xf+1, yf);
-                let v01 = hash(xf, yf+1);
-                let v11 = hash(xf+1, yf+1);
-                let i1 = v00 * (1-xt) + v10 * xt;
-                let i2 = v01 * (1-xt) + v11 * xt;
-                return i1 * (1-yt) + i2 * yt;
-            }
-
             const angle = t * 0.3 + Math.sin(t*0.7)*0.5;
-        
+
             const noiseX = perlin2d(Math.sin(t*0.17), Math.cos(t*0.11)) * 2.0 - 1.0;
             const noiseY = perlin2d(Math.cos(t*0.13), Math.sin(t*0.21)) * 2.0 - 1.0;
             const flowX = Math.sin(angle) * 0.25 + 0.15 * noiseX;
@@ -2211,11 +2208,17 @@ uiScale?.addEventListener('input', () => {
 
             chatMaterial.uniforms.time.value = t * intensity;
             chatMaterial.uniforms.flow.value.set(flowX, flowY);
-
-            requestAnimationFrame(autoReactiveChat);
+            chatRenderer.render(chatScene, feedbackCamera);
         }
 
-        autoReactiveChat();
+        function updateChatShaderLoop() {
+            chatRenderer.setAnimationLoop(isChatShaderActive() ? renderChatShader : null);
+        }
+
+        new MutationObserver(updateChatShaderLoop)
+            .observe(document.getElementById('mainWrapper'), { attributes: true, attributeFilter: ['class'] });
+
+        updateChatShaderLoop();
 
         // Resize for chat
         let baseWidth = window.innerWidth;
@@ -2246,8 +2249,6 @@ uiScale?.addEventListener('input', () => {
             // Chat canvas
             resizeChatCanvas();
         });
-
-        animateChatShader();
 
         // === Desktop: click on right free area opens chat/settings (improved logic) ===
         (function enableRightClickChatOpen() {
